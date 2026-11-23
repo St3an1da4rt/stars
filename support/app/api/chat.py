@@ -182,11 +182,12 @@ async def _handle(ws: WebSocket, conn, dialog: dict, user_id: str, text: str) ->
             if hasattr(llm, "answer"):
                 reply = await llm.answer(masked)
             else:
-                reply = "Не могу найти ответ на ваш вопрос. Уточните, пожалуйста?"
+                reply = None
         except Exception as exc:
             import logging
             logging.getLogger(__name__).error("LLM answer error: %s", exc)
-            reply = "Извините, сейчас не могу ответить. Попробуйте переформулировать вопрос."
+            reply = None
+        reply = reply or "Не могу найти ответ на ваш вопрос. Попробуйте переформулировать."
         bot_id = await _save_msg(conn, dialog["id"], "bot", reply)
         await ws.send_json({"type": "message", "from": "bot", "text": reply,
                             "message_id": bot_id})

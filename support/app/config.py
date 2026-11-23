@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     llm_provider: str = "groq"  # stub | groq
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-20b"
 
     orders_api_url: str = "http://localhost:8001"
 
