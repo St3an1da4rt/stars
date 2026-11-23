@@ -24,13 +24,9 @@ _llm = None
 def _get_llm():
     global _llm
     if _llm is None:
-        api_key = (
-            settings.groq_api_key if settings.llm_provider == "groq" else settings.yandex_api_key
-        )
         _llm = get_llm(
             settings.llm_provider,
-            api_key=api_key,
-            folder_id=settings.yandex_folder_id,
+            api_key=settings.groq_api_key,
             model=settings.groq_model,
         )
     return _llm

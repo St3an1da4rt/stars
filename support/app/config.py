@@ -18,11 +18,9 @@ class Settings(BaseSettings):
     chatwoot_api_token: str = ""
     chatwoot_webhook_secret: str = "change-me"
 
-    llm_provider: str = "stub"  # stub | yandex | groq
-    yandex_api_key: str = ""
-    yandex_folder_id: str = ""
+    llm_provider: str = "groq"  # stub | groq
     groq_api_key: str = ""
-    groq_model: str = "qwen/qwen3.8-27b"
+    groq_model: str = "llama-3.3-70b-versatile"
 
     orders_api_url: str = "http://localhost:8001"
 
