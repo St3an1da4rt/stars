@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     chatwoot_api_token: str = ""
     chatwoot_webhook_secret: str = "change-me"
 
+    debug_mode: bool = False  # True только в разработке — включает /debug/token
     llm_provider: str = "groq"  # stub | groq
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-20b"

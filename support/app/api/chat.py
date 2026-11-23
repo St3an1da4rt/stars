@@ -278,6 +278,17 @@ async def ws_chat(websocket: WebSocket, token: str):
         await conn.close()
 
 
+@router.post("/debug/token")
+async def debug_token(user_id: str):
+    """Только для разработки (DEBUG_MODE=true). Выдаёт JWT по user_id."""
+    if not settings.debug_mode:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404)
+    token = jwt.encode({"sub": user_id}, settings.jwt_secret,
+                       algorithm=settings.jwt_algorithm)
+    return {"token": token}
+
+
 class _FeedbackIn(BaseModel):
     helpful: bool
 
