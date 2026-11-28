@@ -1,8 +1,9 @@
-# Render Blueprint: деплоится только сайт операторов (client-chat).
-# API поддержки (бот, БД, модель эмбеддингов) сюда не входит и работает отдельно.
+# Render Blueprint: сайт операторов + шлюз к API поддержки (client-chat).
+# Сам API (бот, БД, модель эмбеддингов) работает на компьютере и подключается к шлюзу
+# командой `python -m scripts.connect_render` из support/.
 services:
   - type: web
-    name: starscoffee-operator
+    name: stars-operator
     runtime: python
     rootDir: client-chat
     plan: free
@@ -12,6 +13,6 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
-      # Адрес API по умолчанию для страницы оператора (на экране входа его можно сменить)
-      - key: SUPPORT_API_URL
-        value: http://localhost:8000
+      # Общий секрет с компьютером, где работает API (RENDER_AGENT_TOKEN в support/.env)
+      - key: AGENT_TOKEN
+        sync: false
