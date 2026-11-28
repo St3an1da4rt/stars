@@ -1,0 +1,17 @@
+# Render Blueprint: деплоится только сайт операторов (client-chat).
+# API поддержки (бот, БД, модель эмбеддингов) сюда не входит и работает отдельно.
+services:
+  - type: web
+    name: starscoffee-operator
+    runtime: python
+    rootDir: client-chat
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      # Адрес API по умолчанию для страницы оператора (на экране входа его можно сменить)
+      - key: SUPPORT_API_URL
+        value: http://localhost:8000

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Служба поддержки</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#2563eb;--primary-dark:#1d4ed8;
+  --bg:#f0f4f8;--surface:#fff;
+  --text:#111827;--muted:#6b7280;--border:#e5e7eb;
+  --online:#22c55e;--radius:18px;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+
+/* ── WELCOME ── */
+#welcome{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:20px}
+.logo{width:64px;height:64px;border-radius:20px;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 8px 24px rgba(37,99,235,.35)}
+.card{background:var(--surface);border-radius:24px;padding:32px 28px;width:100%;max-width:380px;box-shadow:0 2px 16px rgba(0,0,0,.09);display:flex;flex-direction:column;gap:20px}
+.card h1{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.card p{font-size:15px;color:var(--muted);line-height:1.5;margin-top:6px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.field input{height:48px;padding:0 16px;border:1.5px solid var(--border);border-radius:12px;font-size:16px;font-family:inherit;color:var(--text);outline:none;transition:border-color .15s;background:var(--bg)}
+.field input:focus{border-color:var(--primary);background:#fff}
+.btn{height:52px;background:var(--primary);color:#fff;border:none;border-radius:14px;font-size:16px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s;font-family:inherit}
+.btn:hover{background:var(--primary-dark)}
+.btn:active{transform:scale(.98)}
+
+/* ── CHAT ── */
+#chat{display:none;flex-direction:column;height:100dvh;max-width:600px;margin:0 auto}
+#chat.on{display:flex}
+.banner{background:#fef3c7;color:#92400e;text-align:center;font-size:13px;padding:8px;display:none;flex-shrink:0}
+.banner.on{display:block}
+.hdr{background:var(--surface);padding:14px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);box-shadow:0 1px 4px rgba(0,0,0,.04);flex-shrink:0}
+.av{width:40px;height:40px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0;position:relative}
+.av::after{content:'';position:absolute;bottom:1px;right:1px;width:10px;height:10px;border-radius:50%;background:var(--online);border:2px solid var(--surface);transition:background .3s}
+.av.off::after{background:#9ca3af}
+.hdr-info{flex:1}
+.hdr-name{font-weight:600;font-size:15px}
+.hdr-st{font-size:12px;color:var(--muted);margin-top:1px}
+
+#msgs{flex:1;overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:4px;scroll-behavior:smooth}
+
+.grp{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.grp.me{align-items:flex-end}
+.grp.op{align-items:flex-start;padding-left:48px;position:relative}
+.grp.op .oav{position:absolute;left:0;bottom:0;width:36px;height:36px;border-radius:50%;background:#e0e7ff;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--primary);font-weight:700}
+.bub{max-width:75%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.45;word-break:break-word}
+.me .bub{background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.op .bub{background:var(--surface);color:var(--text);border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ts{font-size:11px;color:var(--muted);padding:0 4px;margin-top:2px}
+.sys{text-align:center;font-size:12px;color:var(--muted);padding:4px 0 8px}
+
+.typing{display:none;align-items:flex-start;padding:0 16px 8px 64px}
+.typing.on{display:flex}
+.dots{background:var(--surface);border-radius:18px;border-bottom-left-radius:4px;padding:12px 16px;display:flex;gap:4px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dots span{width:7px;height:7px;border-radius:50%;background:#9ca3af;animation:bn .9s infinite}
+.dots span:nth-child(2){animation-delay:.15s}
+.dots span:nth-child(3){animation-delay:.3s}
+@keyframes bn{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+.inp-row{background:var(--surface);padding:12px 16px;display:flex;gap:10px;align-items:flex-end;border-top:1px solid var(--border);flex-shrink:0}
+.inp-row textarea{flex:1;min-height:44px;max-height:120px;padding:10px 14px;border:1.5px solid var(--border);border-radius:22px;font-size:15px;font-family:inherit;color:var(--text);outline:none;resize:none;overflow-y:auto;transition:border-color .15s;background:var(--bg);line-height:1.4}
+.inp-row textarea:focus{border-color:var(--primary);background:#fff}
+.send{width:44px;height:44px;border-radius:50%;background:var(--primary);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,transform .1s}
+.send:hover{background:var(--primary-dark)}
+.send:active{transform:scale(.93)}
+.send:disabled{opacity:.4;cursor:not-allowed}
+.send svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+
+<div id="welcome">
+  <div class="logo">💬</div>
+  <div class="card">
+    <div>
+      <h1>Служба поддержки</h1>
+      <p>Мы готовы помочь. Как к вам обращаться?</p>
+    </div>
+    <div class="field">
+      <label>Ваше имя</label>
+      <input id="nameIn" type="text" placeholder="Иван Иванов" autocomplete="name" maxlength="40">
+    </div>
+    <button class="btn" onclick="startChat()">Начать чат →</button>
+  </div>
+</div>
+
+<div id="chat">
+  <div class="banner" id="ban">Переподключение…</div>
+  <header class="hdr">
+    <div class="av" id="agAv">🛡</div>
+    <div class="hdr-info">
+      <div class="hdr-name">Служба поддержки</div>
+      <div class="hdr-st" id="agSt">Онлайн</div>
+    </div>
+  </header>
+  <div id="msgs"></div>
+  <div class="typing" id="typing">
+    <div class="dots"><span></span><span></span><span></span></div>
+  </div>
+  <div class="inp-row">
+    <textarea id="msgIn" placeholder="Напишите сообщение…" rows="1"
+      onkeydown="onKey(event)" oninput="onInp(event)"></textarea>
+    <button class="send" id="sendBtn" onclick="send()" disabled>
+      <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+const SID_KEY='chat_sid', NAME_KEY='chat_name';
+let ws=null, reconnTimer=null, typTimer=null, isTyp=false, typTO=null;
+
+let sid = localStorage.getItem(SID_KEY);
+if (!sid) { sid = crypto.randomUUID(); localStorage.setItem(SID_KEY, sid); }
+
+const saved = localStorage.getItem(NAME_KEY);
+if (saved) document.getElementById('nameIn').value = saved;
+document.getElementById('nameIn').addEventListener('keydown', e => { if(e.key==='Enter') startChat(); });
+
+function startChat() {
+  const name = document.getElementById('nameIn').value.trim();
+  if (!name) { document.getElementById('nameIn').focus(); return; }
+  localStorage.setItem(NAME_KEY, name);
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('chat').classList.add('on');
+  connect(name);
+}
+
+function wsURL() {
+  const p = location.protocol==='https:' ? 'wss:' : 'ws:';
+  return `${p}//${location.host}/ws/client/${sid}`;
+}
+
+function connect(name) {
+  const n = name || localStorage.getItem(NAME_KEY) || 'Клиент';
+  ws = new WebSocket(wsURL());
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({type:'join', name:n}));
+    setOnline(true); hideBan();
+  };
+
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.type==='history') d.messages.forEach(addMsg);
+    else if (d.type==='message') addMsg(d);
+    else if (d.type==='typing') showTyping();
+  };
+
+  ws.onclose = () => { setOnline(false); showBan(); reconnTimer = setTimeout(()=>connect(), 3000); };
+  ws.onerror = () => ws.close();
+}
+
+function send() {
+  const ta = document.getElementById('msgIn');
+  const text = ta.value.trim();
+  if (!text || !ws || ws.readyState!==1) return;
+  ws.send(JSON.stringify({type:'message', text}));
+  addMsg({from:'client', text, time:now()});
+  ta.value=''; ta.style.height='';
+  document.getElementById('sendBtn').disabled=true;
+}
+
+function addMsg(m) {
+  const c = document.getElementById('msgs');
+  if (m.from==='system') {
+    const d=document.createElement('div'); d.className='sys'; d.textContent=m.text; c.appendChild(d);
+  } else {
+    const isMe = m.from==='client';
+    const g=document.createElement('div'); g.className=`grp ${isMe?'me':'op'}`;
+    if (!isMe) { const av=document.createElement('div'); av.className='oav'; av.textContent='🛡'; g.appendChild(av); }
+    const b=document.createElement('div'); b.className='bub'; b.textContent=m.text; g.appendChild(b);
+    const t=document.createElement('div'); t.className='ts'; t.textContent=m.time||now(); g.appendChild(t);
+    c.appendChild(g);
+  }
+  hideTyping(); scroll();
+}
+
+function showTyping() {
+  document.getElementById('typing').classList.add('on'); scroll();
+  clearTimeout(typTO); typTO=setTimeout(hideTyping, 3000);
+}
+function hideTyping() { document.getElementById('typing').classList.remove('on'); }
+function scroll() { const m=document.getElementById('msgs'); m.scrollTop=m.scrollHeight; }
+function setOnline(on) {
+  document.getElementById('agAv').classList.toggle('off',!on);
+  document.getElementById('agSt').textContent=on?'Онлайн':'Не в сети';
+}
+function showBan() { document.getElementById('ban').classList.add('on'); }
+function hideBan() { document.getElementById('ban').classList.remove('on'); }
+function now() { return new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}); }
+
+function onKey(e) {
+  if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send(); return; }
+  if (!isTyp && ws && ws.readyState===1) {
+    isTyp=true; ws.send(JSON.stringify({type:'typing'}));
+    typTimer=setTimeout(()=>{isTyp=false;},2000);
+  }
+}
+function onInp(e) {
+  const ta=e.target; ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,120)+'px';
+  document.getElementById('sendBtn').disabled=!ta.value.trim();
+}
+</script>
+</body>
+</html>
