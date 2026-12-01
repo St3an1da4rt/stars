@@ -11,7 +11,9 @@ import csv
 
 import yaml
 
-from app.kb.store import add_examples, connect, intent_id_by_slug, upsert_intent
+from app.kb.store import (
+    add_examples, connect, intent_id_by_slug, reembed_all, upsert_intent,
+)
 
 
 def load_yaml(conn, path: str) -> None:
@@ -44,8 +46,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--yaml")
     p.add_argument("--review")
+    p.add_argument("--reembed", action="store_true",
+                   help="пересчитать все векторы (после смены модели или префикса)")
     args = p.parse_args()
     with connect() as conn:
+        if args.reembed:
+            print(f"пересчитано векторов: {reembed_all(conn)}")
         if args.yaml:
             load_yaml(conn, args.yaml)
         if args.review:

@@ -1,29 +1,57 @@
-"""Доставка сообщений клиенту: WebSocket, если приложение открыто, иначе пуш."""
+"""Доставка событий в реальном времени: клиентам (WebSocket) и операторам (WebSocket).
+
+Важно: реестр в памяти процесса — API нужно запускать ОДНИМ воркером (uvicorn без --workers).
+Для нескольких воркеров заменить на Redis pub/sub.
+"""
+import logging
+
 from fastapi import WebSocket
 
-_connections: dict[str, set[WebSocket]] = {}
+log = logging.getLogger(__name__)
+
+_clients: dict[str, set[WebSocket]] = {}
+_operators: set[WebSocket] = set()
 
 
 def register(user_id: str, ws: WebSocket) -> None:
-    _connections.setdefault(user_id, set()).add(ws)
+    _clients.setdefault(user_id, set()).add(ws)
 
 
 def unregister(user_id: str, ws: WebSocket) -> None:
-    _connections.get(user_id, set()).discard(ws)
+    sockets = _clients.get(user_id)
+    if sockets is not None:
+        sockets.discard(ws)
+        if not sockets:
+            _clients.pop(user_id, None)
 
 
-async def push_to_user(user_id: str, payload: dict) -> None:
-    sockets = list(_connections.get(user_id, ()))
-    for ws in sockets:
+def register_operator(ws: WebSocket) -> None:
+    _operators.add(ws)
+
+
+def unregister_operator(ws: WebSocket) -> None:
+    _operators.discard(ws)
+
+
+def operators_online() -> int:
+    return len(_operators)
+
+
+async def push_to_user(user_id: str, payload: dict) -> bool:
+    """Отправляет событие всем открытым вкладкам клиента. True — хотя бы одна доставлена."""
+    delivered = False
+    for ws in list(_clients.get(user_id, ())):
+        try:
+            await ws.send_json(payload)
+            delivered = True
+        except Exception:
+            unregister(user_id, ws)
+    return delivered
+
+
+async def push_to_operators(payload: dict) -> None:
+    for ws in list(_operators):
         try:
             await ws.send_json(payload)
         except Exception:
-            unregister(user_id, ws)
-    if not sockets:
-        await send_push(user_id, payload.get("text", ""))
-
-
-async def send_push(user_id: str, text: str) -> None:
-    # Подключи FCM (firebase_admin.messaging) — Flutter и React Native оба его поддерживают.
-    # При нескольких воркерах API замени _connections на Redis pub/sub.
-    pass
+            unregister_operator(ws)

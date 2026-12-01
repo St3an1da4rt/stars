@@ -42,6 +42,18 @@ services:
       - ./static:/app/static:ro
     restart: unless-stopped
 
+  # Оператор-сайт (отдельный от приложения). Открыть: http://localhost:8100
+  # SUPPORT_PUBLIC_URL — адрес API, который открывает БРАУЗЕР оператора (не имя контейнера)
+  operator-site:
+    build: ../client-chat
+    ports:
+      - "8100:8100"
+    environment:
+      SUPPORT_API_URL: ${SUPPORT_PUBLIC_URL:-http://localhost:8000}
+    depends_on:
+      - api
+    restart: unless-stopped
+
   # Chatwoot (self-hosted). Настройка: скопируй .chatwoot.env.example -> .chatwoot.env
   chatwoot:
     image: chatwoot/chatwoot:latest

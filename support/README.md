@@ -1,52 +1,99 @@
-# Coffee Support Bot — MVP
+# Stars Coffee — приложение и служба поддержки (прототип)
 
-Бот поддержки кофейни: отвечает на частые вопросы, передаёт остальное живому оператору в Chatwoot.
+Три части:
+
+| Что | Где | Адрес по умолчанию |
+|---|---|---|
+| API кофейни (меню, вход, заказы, бонусы — смоделировано) | `app/shop/` | `http://localhost:8000/api/shop/...` |
+| Приложение кофейни со службой поддержки (клиентская страница) | `static/chat.html` | `http://localhost:8000/static/chat.html` |
+| Чат поддержки и API оператора | `app/api/chat.py`, `app/api/operator.py` | `ws://localhost:8000/ws/chat`, `/api/operator/...` |
+| **Оператор-сайт** (отдельный от приложения) | `../client-chat/` | `http://localhost:8100` |
+| **Android-приложение** (APK с той же страницей) | `../android-app/` | см. `../android-app/README.md` |
+
+База знаний — `data/faq.yaml`. Все ответы бота берутся только оттуда.
 
 ---
 
-## Быстрый старт
+## Запуск локально
+
+Нужны PostgreSQL с расширением pgvector и Python 3.11+.
 
 ```bash
-cp .env.example .env              # заполни JWT_SECRET и Chatwoot-поля
-cp .chatwoot.env.example .chatwoot.env  # заполни SECRET_KEY_BASE и SMTP
+# 1. Схема БД (идемпотентна, безопасна для уже созданной базы)
+psql "$DATABASE_URL" -f app/db/schema.sql
+
+# 2. Переменные окружения — см. таблицу ниже (.env в этой папке)
+
+# 3. API + приложение кофейни (ОДИН воркер: реестр соединений в памяти).
+#    --host 0.0.0.0 — чтобы зайти с телефона и из APK; только для своего компьютера — без него
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# 4. Оператор-сайт (в другом терминале)
+cd ../client-chat
+SUPPORT_API_URL=http://localhost:8000 uvicorn server:app --port 8100
+```
+
+Открыть:
+- приложение: http://localhost:8000/static/chat.html
+- оператор: http://localhost:8100 (пароль из `OPERATOR_PASSWORD`)
+
+Страница адаптивная: на телефоне — как мобильное приложение, на компьютере (от 900 px) —
+широкий сайт с навигацией сверху. Дизайн — по макету «Приложение кофейни — главная и поддержка»
+(Manrope, бирюзовая палитра); шрифт лежит в `static/fonts/`, интернет для него не нужен.
+
+Тестовый аккаунт: почта `test@starscoffee.ru`, пароль `starscoffee2024`.
+Вход по SMS: любой зарегистрированный номер, код **123456**.
+
+## Запуск через Docker Compose
+
+```bash
 docker compose up -d
 ```
 
-При первом старте PostgreSQL выполнит `app/db/schema.sql` автоматически.
+Поднимает `api`, `postgres`, `redis`, `operator-site` (порт 8100) и `chatwoot`.
+Chatwoot в пайплайне больше не используется (см. ниже), сервис можно убрать из `docker-compose.yml`.
 
-Первый запуск Chatwoot — инициализация БД:
-```bash
-docker compose exec chatwoot bundle exec rails db:chatwoot_prepare
+---
+
+## Поток пользователя в приложении
+
+1. Главная → меню (фильтр по категориям) → «+» на карточке добавляет напиток → панель «Оформить».
+2. Оформить можно только со входом: «Войти» или «Зарегистрироваться» (SMS либо почта и пароль).
+3. Карта лояльности (вкладка «Карта»): бонусы, уровень, прогресс до следующего уровня, история заказов.
+4. Кнопка поддержки (гарнитура в шапке, или «Профиль» → «Служба поддержки») → вход или регистрация → чат.
+   Переписка восстанавливается при перезагрузке.
+   В начале диалога — кнопки частых вопросов. Если бот не нашёл ответ — кнопка «Связаться с оператором».
+   В шапке чата видно, кто ведёт диалог: бот, «Ожидаем оператора…» или «Оператор на связи».
+
+## Пайплайн сообщения клиента
+
+```
+текст клиента
+  │
+  ├─ 1. PII: карты (Луна), счета, CVC, срок действия, пароли, паспорт, телефон
+  │       найдено → маскируем, эскалация оператору (reason=pii)
+  ├─ 2. диалог уже у оператора → бот молчит, сообщение уходит в очередь
+  ├─ 3. «оператор», «живой человек»… → эскалация (reason=user_request)
+  ├─ 4. векторный поиск по faq.yaml (multilingual-e5-small, префикс "query: ")
+  │       answer | clarify | no_match
+  ├─ 5. answer:
+  │       template — текст из faq как есть
+  │       llm      — RAG: Groq перефразирует статью; нет ответа → оператор;
+  │                  Groq недоступен → текст статьи целиком
+  │       action   — get_order_status / get_bonus_balance (user_id только из JWT)
+  └─ 6. clarify / no_match: 1-я неудача — просим переформулировать,
+          2-я подряд — эскалация (reason=no_match)
 ```
 
-После этого открой `http://localhost:3000`, создай аккаунт и inbox (см. ниже).
-
----
-
-## Настройка inbox в Chatwoot
-
-1. Settings → Inboxes → **Add Inbox → API**
-2. Webhook URL: `http://<твой-API>/webhooks/chatwoot/<CHATWOOT_WEBHOOK_SECRET>`
-3. После создания: **Configuration** → скопируй `Inbox identifier` → вставь в `.env`  
-   как `CHATWOOT_INBOX_IDENTIFIER=...`
-4. Profile Settings → Access Token → вставь в `.env` как `CHATWOOT_API_TOKEN=...`
-5. Settings → Integrations → Webhooks → добавь тот же URL ещё раз  
-   (нужен для события `conversation_status_changed`).
-6. `docker compose restart api`
-
----
+Эскалация: диалог переходит в статус `operator`, оператор видит его в очереди
+на оператор-сайте, а клиент получает ответы оператора по WebSocket. Бот в этом
+режиме молчит. Оператор завершает диалог кнопкой — следующее сообщение клиента
+начинает новый диалог с ботом.
 
 ## Пополнение базы знаний
 
-```bash
-# Загрузить/обновить FAQ из data/faq.yaml (идемпотентно)
-docker compose exec api python -m scripts.add_faq --yaml data/faq.yaml
+Формат записи в `data/faq.yaml`:
 
-# Загрузить размеченный CSV после mine_escalations.py
-docker compose exec api python -m scripts.add_faq --review data/review.csv
-```
-
-Формат `faq.yaml`:
 ```yaml
 - slug: opening_hours
   type: template          # template | llm | action
@@ -56,41 +103,15 @@ docker compose exec api python -m scripts.add_faq --review data/review.csv
     - до скольки работаете
 ```
 
----
-
-## Пайплайн обработки сообщения
-
-```
-входящий текст
-  │
-  ├─ 1. PII-фильтр (regex + Луна) → замена на **** 1234; если найдено → эскалация pii
-  ├─ 2. Правила: «оператор» / «живой человек» → эскалация user_request
-  ├─ 3. Векторный поиск (pgvector HNSW, intfloat/multilingual-e5-small)
-  ├─ 4. decide(): answer | clarify | no_match
-  │       └─ после 2 уточнений без ответа → эскалация no_match
-  └─ 5. Ответ: template / llm (RAG) / action (get_order_status, get_bonus_balance)
-```
-
-Пока диалог в статусе `operator`, бот молчит и пересылает сообщения в Chatwoot.  
-Оператор отвечает → вебхук доставляет ответ клиенту по WebSocket.
-
----
-
-## Тестовый веб-клиент
-
-Открой `http://localhost:8000/static/chat.html`.  
-Введи любой `user_id` — эндпоинт `/debug/token` выдаст JWT для теста.
-
-> **Удали `/debug/token` перед выходом в прод.**
-
----
-
-## Запуск тестов
-
 ```bash
-pip install pytest pydantic-settings python-jose python-dotenv
-pytest
+# загрузить/обновить (идемпотентно)
+python -m scripts.add_faq --yaml data/faq.yaml
+
+# после смены модели или префикса — пересчитать все векторы
+python -m scripts.add_faq --reembed --yaml data/faq.yaml
 ```
+
+Правка текста статьи пересчитывает её векторы (старые удаляются).
 
 ---
 
@@ -99,28 +120,36 @@ pytest
 | Переменная | Описание |
 |---|---|
 | `DATABASE_URL` | PostgreSQL DSN |
-| `REDIS_URL` | Redis DSN |
-| `JWT_SECRET` | Секрет подписи токена (≥ 32 симв.) |
-| `SIMILARITY_THRESHOLD` | Порог косинусного сходства (0.80) |
-| `CHATWOOT_URL` | URL инстанса Chatwoot |
-| `CHATWOOT_INBOX_IDENTIFIER` | Идентификатор inbox (API-тип) |
-| `CHATWOOT_API_TOKEN` | Токен доступа оператора |
-| `CHATWOOT_WEBHOOK_SECRET` | Секрет вебхука |
-| `LLM_PROVIDER` | `stub` (тесты) или `yandex` |
-| `YANDEX_API_KEY` | Ключ YandexGPT |
-| `YANDEX_FOLDER_ID` | Folder ID в Яндекс Облаке |
-| `ORDERS_API_URL` | URL mock-API заказов |
+| `JWT_SECRET` | Секрет подписи JWT (≥ 32 символов). Меняя его, разлогиниваем всех |
+| `OPERATOR_PASSWORD` | Пароль входа операторов. Пусто — вход отключён |
+| `CORS_ORIGINS` | Origin'ы оператор-сайта и APK через запятую (по умолчанию `localhost:8100` и `http://app.starscoffee`) |
+| `SIMILARITY_THRESHOLD` | Порог косинусного сходства (по умолчанию 0.70, спека — 0.80, требует калибровки) |
+| `EMBED_MODEL`, `EMBED_MODEL_VERSION` | Модель эмбеддингов |
+| `LLM_PROVIDER` | `groq` (нужен `GROQ_API_KEY`) или `stub` — без ключа статья отдаётся целиком |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Ключ и модель Groq |
+| `DEBUG_MODE` | `true` включает `/debug/token` и CORS для всех. В проде — `false` |
+| `SUPPORT_API_URL` (оператор-сайт) | Адрес API, который открывает браузер оператора |
+| `SMTP_*`, `NOTIFY_EMAIL` | Необязательное письмо оператору при эскалации |
 
 ---
 
-## Улучшение со временем
+## Ограничения прототипа
+
+- Данные магазина (аккаунты, заказы, бонусы) хранятся в JSON-файле `data/shop_state.json`
+  (путь — `SHOP_STATE_PATH`) и переживают перезапуск. Чтобы сбросить к демо-данным, удалите файл.
+  Диалоги и сообщения хранятся в PostgreSQL.
+- SMS не отправляются: код всегда `123456`.
+- Один воркер uvicorn: реестр WebSocket-соединений в памяти. Для нескольких воркеров — Redis pub/sub.
+- Chatwoot не участвует в пайплайне. `app/api/webhooks.py` и `app/integrations/chatwoot.py`
+  оставлены, но не подключены.
+
+## Тесты
 
 ```bash
-# Кластеризовать эскалации no_match за последние 7 дней
-docker compose exec api python -m scripts.mine_escalations --days 7 --out data/review.csv
-# Разметить data/review.csv (колонка intent_slug) и загрузить:
-docker compose exec api python -m scripts.add_faq --review data/review.csv
-
-# Дообучить эмбеддинги на накопленных данных (--apply пересчитывает все векторы)
-docker compose exec api python -m scripts.finetune_embeddings --out models/coffee-e5-v2 --apply
+pip install pytest pytest-asyncio httpx
+pytest
 ```
+
+- `tests/test_pii*.py`, `test_rules.py`, `test_pipeline.py`, `test_shop.py` — без БД.
+- `tests/test_api_flow.py` — сквозные сценарии (чат, эскалация, оператор). Нужна PostgreSQL;
+  без неё пропускаются. Свои диалоги удаляют после каждого теста.

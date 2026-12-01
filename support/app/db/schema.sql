@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS dialogs (
 );
 CREATE INDEX IF NOT EXISTS dialogs_cw_conv ON dialogs (chatwoot_conversation_id);
 
+-- Причина последней эскалации оператору (pii | user_request | no_match). Для уже существующих БД — ALTER.
+ALTER TABLE dialogs ADD COLUMN IF NOT EXISTS escalation_reason TEXT;
+CREATE INDEX IF NOT EXISTS dialogs_status ON dialogs (status);
+
 -- Все сообщения. Текст хранится УЖЕ замаскированным.
 CREATE TABLE IF NOT EXISTS messages (
     id                BIGSERIAL PRIMARY KEY,
@@ -48,6 +52,13 @@ CREATE TABLE IF NOT EXISTS messages (
     escalated         BOOLEAN NOT NULL DEFAULT FALSE,
     escalation_reason TEXT,                           -- pii | user_request | no_match
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Отслеживает какие пары вопрос→оператор уже добавлены в KB
+CREATE TABLE IF NOT EXISTS auto_kb_processed (
+    user_msg_id  BIGINT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    intent_slug  TEXT,          -- в какой intent добавлено (NULL = пропущено как некачественное)
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Кнопки "помогло / не помогло" под ответом бота

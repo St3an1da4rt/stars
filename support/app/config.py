@@ -23,7 +23,17 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-20b"
 
-    orders_api_url: str = "http://localhost:8001"
+    # Оператор-сайт (client-chat): пароль входа и origin'ы, с которых разрешены запросы к API
+    operator_password: str = "af"  # пустой = вход операторов отключён
+    cors_origins: str = "http://localhost:8100,http://127.0.0.1:8100,http://app.starscoffee,https://stars-operator.onrender.com"  # через запятую
+
+    # Email-уведомления оператору (best-effort, не обязательны)
+    notify_email: str = "cupsilon@yandex.ru"
+    smtp_host: str = "smtp.yandex.ru"
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # если пусто — используется smtp_user
 
     embed_model: str = "intfloat/multilingual-e5-small"
     embed_model_version: str = "e5-small-base"

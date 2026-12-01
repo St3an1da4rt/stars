@@ -79,11 +79,12 @@ def evaluate(model, examples, holdout, negatives):
     for intent_id, texts in examples.items():
         ex_texts += texts
         ex_intents += [intent_id] * len(texts)
-    base = embed(ex_texts, model)
+    # Спека: префикс "query: " с обеих сторон (и примеры базы, и запросы клиента)
+    base = embed(ex_texts, model, is_query=True)
 
     queries = [t for t, _ in holdout] + negatives
     truth = [i for _, i in holdout] + [None] * len(negatives)
-    sims = embed(queries, model) @ base.T
+    sims = embed(queries, model, is_query=True) @ base.T
     best_idx = sims.argmax(axis=1)
     pred = [ex_intents[j] for j in best_idx]
     score = sims.max(axis=1)
@@ -101,7 +102,7 @@ def evaluate(model, examples, holdout, negatives):
 
 def reembed_all(conn, model, version: str):
     rows = conn.execute("SELECT id, text FROM intent_examples").fetchall()
-    vecs = embed([t for _, t in rows], model)
+    vecs = embed([t for _, t in rows], model, is_query=True)
     with conn.cursor() as cur:
         for (row_id, _), v in zip(rows, vecs):
             cur.execute(

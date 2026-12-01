@@ -1,31 +1,23 @@
-"""Действия поверх mock-API заказов. user_id берётся только из JWT."""
-import os
-
-import httpx
-
-_BASE = os.getenv("ORDERS_API_URL", "http://localhost:8001")
+"""Действия бота поверх прототипа кофейни. user_id берётся только из JWT, никогда из текста."""
+from app.shop.service import shop
 
 
 async def get_order_status(user_id: str) -> str:
-    try:
-        async with httpx.AsyncClient(timeout=5) as client:
-            r = await client.get(f"{_BASE}/orders/active", params={"user_id": user_id})
-            if r.status_code == 404:
-                return "У вас нет активных заказов."
-            r.raise_for_status()
-            d = r.json()
-            eta = d.get("eta", "неизвестно")
-            return f"Ваш заказ #{d['id']}: {d['status']}. Ожидаемое время готовности: {eta}."
-    except httpx.HTTPError:
-        return "Не удалось получить статус заказа. Попробуйте позже."
+    user = shop.get_user(user_id)
+    if user is None or user.guest:
+        return "Чтобы узнать статус заказа, войдите в аккаунт."
+    order = shop.active_order(user_id)
+    if order is None:
+        return "У вас нет активных заказов."
+    if order.status() == "accepted":
+        state = "принят"
+    else:
+        state = "готовится"
+    return f"Ваш заказ #{order.id}: {state}. Примерное время готовности: {order.eta_minutes()} мин."
 
 
 async def get_bonus_balance(user_id: str) -> str:
-    try:
-        async with httpx.AsyncClient(timeout=5) as client:
-            r = await client.get(f"{_BASE}/bonuses", params={"user_id": user_id})
-            r.raise_for_status()
-            d = r.json()
-            return f"Ваш баланс бонусов: {d['balance']} бонусных рублей."
-    except httpx.HTTPError:
-        return "Не удалось получить баланс бонусов. Попробуйте позже."
+    user = shop.get_user(user_id)
+    if user is None or user.guest:
+        return "Баланс бонусов доступен после входа в аккаунт."
+    return f"Ваш баланс бонусов: {shop.bonus_balance(user_id)} бонусных рублей."

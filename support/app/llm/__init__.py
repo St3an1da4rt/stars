@@ -1,11 +1,12 @@
-from .base import LLMBase
-from .stub import StubLLM
+from .base import LLMBase, LLMUnavailable
 from .groq_llm import GroqLLM
+from .stub import StubLLM
 
-__all__ = ["LLMBase", "StubLLM", "GroqLLM", "get_llm"]
+__all__ = ["LLMBase", "LLMUnavailable", "StubLLM", "GroqLLM", "get_llm"]
 
 
-def get_llm(provider: str, **kwargs) -> LLMBase:
-    if provider == "groq":
-        return GroqLLM(kwargs.get("model", "llama-3.1-8b-instant"), api_key=kwargs.get("api_key", ""))
+def get_llm(provider: str, api_key: str = "", model: str = "") -> LLMBase:
+    """Без ключа — заглушка, чтобы не слать запросы, которые заведомо упадут."""
+    if provider == "groq" and api_key:
+        return GroqLLM(model, api_key=api_key)
     return StubLLM()

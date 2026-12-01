@@ -2,8 +2,8 @@ from .base import LLMBase
 
 
 class StubLLM(LLMBase):
-    """Детерминированная заглушка для тестов."""
+    """Без внешней модели: отдаёт статью целиком (она уже написана и проверена человеком)."""
 
     async def complete(self, article: str, question: str) -> str | None:
-        snippet = article.strip()[:200]
-        return snippet if snippet else None
+        text = article.strip()
+        return text or None
